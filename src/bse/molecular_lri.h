@@ -2,6 +2,7 @@
 #include "utils/memory.h"
 
 #include "bse_types.h"
+#include "lr_2d.h"
 #include "molecular_lri_comm.h"
 
 #include <librpa_file_reader.hpp>
@@ -36,6 +37,9 @@ public:
     const std::vector<int> &local_i_atoms() const { return lr_.list_I; }
     const std::vector<int> &local_j_atoms() const { return lr_.list_J; }
 
+    void prepare_2d_lr(const TensorMap<Complex> &bare_coulomb,
+                       TensorMap<Complex> &screened_interaction,
+                       bool used_full_v_for_w = false);
     void initialize(TensorMap<Complex> &coefficients,
                     TensorMap<Complex> &bare_coulomb,
                     TensorMap<Complex> &screened_interaction);
@@ -85,6 +89,8 @@ private:
     const InputParameters &options_;
     const QuasiparticleBands &qp_;
     TensorMap<Complex> w_boundary_tensors_;
+    LongRange2DState lr_2d_;
+    std::array<int, 3> fine_qmesh_{0, 0, 0};
     int nk_ = 0;
     int pair_dimension_ = 0;
     RI::LR<int, int, 3, Complex> lr_;

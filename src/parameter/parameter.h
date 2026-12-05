@@ -40,6 +40,13 @@ struct InputParameters
     std::string chi0_coulomb_metric = "full";
     bool chi0_headwing = true;
     bool bse_w_boundary_average = false; // symmetric even-grid endpoint images for W
+    bool bse_2d_lr_correction = false;
+    std::string bse_2d_lr_mode = "full"; // full | gamma_only
+    double bse_2d_alpha_bohr = 0.0;
+    double bse_2d_alpha_xx_bohr = 0.0;
+    double bse_2d_alpha_yy_bohr = 0.0;
+    double bse_2d_alpha_xy_bohr = 0.0;
+    double bse_2d_head_scale = 0.0;
     bool out_screening_matrices = false;
     // Positive plasma energy enables a one-shot effective kernel. Eb is computed
     // from the lowest STATIC excitation and the minimum direct QP transition.

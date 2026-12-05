@@ -204,6 +204,13 @@ void Parameter::parse(const std::string &contents, const fs::path &base_director
     if (auto value = take("chi0_coulomb_metric"); !value.empty()) inp.chi0_coulomb_metric = lower(value);
     if (auto value = take("out_screening_matrices"); !value.empty()) inp.out_screening_matrices = parse_boolean("out_screening_matrices", value);
     if (auto value = take("bse_w_boundary_average"); !value.empty()) inp.bse_w_boundary_average = parse_boolean("bse_w_boundary_average", value);
+    if (auto value = take("bse_2d_lr_correction"); !value.empty()) inp.bse_2d_lr_correction = parse_boolean("bse_2d_lr_correction", value);
+    if (auto value = take("bse_2d_lr_mode"); !value.empty()) inp.bse_2d_lr_mode = lower(value);
+    if (auto value = take("bse_2d_alpha_bohr"); !value.empty()) inp.bse_2d_alpha_bohr = parse_double("bse_2d_alpha_bohr", value);
+    if (auto value = take("bse_2d_alpha_xx_bohr"); !value.empty()) inp.bse_2d_alpha_xx_bohr = parse_double("bse_2d_alpha_xx_bohr", value);
+    if (auto value = take("bse_2d_alpha_yy_bohr"); !value.empty()) inp.bse_2d_alpha_yy_bohr = parse_double("bse_2d_alpha_yy_bohr", value);
+    if (auto value = take("bse_2d_alpha_xy_bohr"); !value.empty()) inp.bse_2d_alpha_xy_bohr = parse_double("bse_2d_alpha_xy_bohr", value);
+    if (auto value = take("bse_2d_head_scale"); !value.empty()) inp.bse_2d_head_scale = parse_double("bse_2d_head_scale", value);
     if (auto value = take("chi0_headwing"); !value.empty()) inp.chi0_headwing = parse_boolean("chi0_headwing", value);
     if (auto value = take("bse_plasma_energy_ev"); !value.empty()) inp.bse_plasma_energy_ev = parse_double("bse_plasma_energy_ev", value);
     if (auto value = take("screened_dir"); !value.empty())

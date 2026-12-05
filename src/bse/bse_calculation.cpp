@@ -377,6 +377,7 @@ void run_bse(const InputParameters &options,
     if (rank == 0 && options.requires_screened())
         std::cout << "Reading screened interaction, format as " << options.screened_format << "...\n";
     TensorMap<Complex> screened;
+    bool used_full_v_for_w = false;
     auto screened_memory = watch_memory("screened", screened);
     // Channels without a screened kernel should not require W files merely
     // because the common setup also serves screened BSE calculations.
@@ -404,9 +405,22 @@ void run_bse(const InputParameters &options,
         }
         else
         {
-            screened = read_screened_interaction(
-                options, bare, dataset->pbc.Rlist.size(),
-                molecular.local_i_atoms(), molecular.local_j_atoms());
+            if (options.bse_2d_lr_correction && !dataset->vq.empty())
+            {
+                if (rank == 0)
+                    std::cout << "Transforming full 2D Ewald Coulomb (vq_full) from q to R for W = V_full + Wc...\n";
+                TensorMap<Complex> bare_full = LibRPA_API::build_bare_full_coulomb(*dataset);
+                screened = read_screened_interaction(
+                    options, bare_full, dataset->pbc.Rlist.size(),
+                    molecular.local_i_atoms(), molecular.local_j_atoms());
+                used_full_v_for_w = true;
+            }
+            else
+            {
+                screened = read_screened_interaction(
+                    options, bare, dataset->pbc.Rlist.size(),
+                    molecular.local_i_atoms(), molecular.local_j_atoms());
+            }
         }
     }
 
@@ -429,6 +443,12 @@ void run_bse(const InputParameters &options,
         remap_to_nearest_bvk_cell(coefficients, *dataset);
         remap_to_nearest_bvk_cell(bare, *dataset);
         remap_to_nearest_bvk_cell(screened, *dataset);
+    }
+    if (options.bse_2d_lr_correction && options.requires_screened())
+    {
+        ScopedTimer timer(global::profiler, "prepare_2d_lr",
+                          "Prepare 2D long-range screened Coulomb separation", dataset->comm_h.comm);
+        molecular.prepare_2d_lr(bare, screened, used_full_v_for_w);
     }
 
     //5. Initialize the LibRI BSE contractions and construct the Hartree and screened contributions.
