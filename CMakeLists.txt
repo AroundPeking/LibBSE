@@ -69,6 +69,7 @@ add_library(libbse_core
   src/io/chi0_screening.cpp
   src/io/rpa_chi0.cpp
   src/io/bse_files.cpp
+  src/io/calculation_reader.cpp
   src/io/aims_adapter.cpp
   src/parameter/parameter.cpp
   src/utils/profiler.cpp
@@ -91,6 +92,7 @@ target_link_libraries(LibBSE PRIVATE libbse_core)
 
 
 option(LIBBSE_BUILD_TESTING "Build LibBSE tests" ON)
+option(LIBBSE_TEST_EXCIVIEW "Run ExciView Python tests via CTest" OFF)
 if(LIBBSE_BUILD_TESTING)
   enable_testing()
 
@@ -156,6 +158,9 @@ if(LIBBSE_BUILD_TESTING)
   add_executable(test_uniform_qmesh regression_test/general_testcase/test_uniform_qmesh.cpp)
   target_include_directories(test_uniform_qmesh PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   add_test(NAME LibBSE_uniform_qmesh COMMAND test_uniform_qmesh)
+  add_executable(test_screened_hermitian regression_test/general_testcase/test_screened_hermitian.cpp)
+  target_include_directories(test_screened_hermitian PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  add_test(NAME LibBSE_screened_hermitian COMMAND test_screened_hermitian)
   target_link_libraries(test_aims_screened PRIVATE libbse_core)
   add_test(NAME LibBSE_aims_screened_serial COMMAND test_aims_screened)
   add_test(NAME LibBSE_aims_screened_mpi
@@ -177,6 +182,15 @@ if(LIBBSE_BUILD_TESTING)
   add_test(NAME LibBSE_aims_mommat_converter
     COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/regression_test/general_testcase/test_aims_mommat_to_velocity.py)
+
+  add_test(NAME LibBSE_exciview_converter_shim
+    COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/regression_test/general_testcase/test_exciview_converter_shim.py)
+  if(LIBBSE_TEST_EXCIVIEW)
+    add_test(NAME LibBSE_exciview_python
+      COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -p "test_*.py" -v
+      WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/tools/ExciView")
+  endif()
 
   add_executable(test_molecular_lri_comm
     regression_test/general_testcase/test_molecular_lri_comm.cpp)

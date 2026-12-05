@@ -357,7 +357,7 @@ export AIMS_EXPORT_THREADS=4
 unset NPROCS
 ```
 
-每个例子的 `env.sh` 会保留已导出的程序路径，否则回落到本地旧构建 `build_external_libri/LibBSE` 和 `build_chi0/chi0_main.exe`。因此必须设置上面的程序路径变量，或修改运行副本的 `env.sh`。这些脚本仍含原集群的 module 和动态库路径；在其他环境运行时，应修改副本中的相应路径，并可设置 `LOAD_MODULES=0` 保留当前已配置的 module 环境。
+每个例子的 `env.sh` 会保留已导出的程序路径，否则回落到本地构建 `build/LibBSE` 和 `build_chi0/chi0_main.exe`。因此必须设置上面的程序路径变量，或修改运行副本的 `env.sh`。这些脚本仍含原集群的 module 和动态库路径；在其他环境运行时，应修改副本中的相应路径，并可设置 `LOAD_MODULES=0` 保留当前已配置的 module 环境。
 
 默认资源为 `inter` 分区、1 节点、4 MPI 进程、每进程 1 CPU、64 GB 内存、2 小时；按所在机器修改 `run.sh` 的 `#SBATCH` 行。不设置 `NPROCS` 时，脚本采用 `SLURM_NTASKS`，没有 Slurm 变量则用 4。FHI-aims 的导出阶段采用 1 个 MPI 进程和默认 4 个线程，在节点临时目录运行后复制回来；确保分配的 CPU 足够。
 
@@ -469,6 +469,12 @@ W = sqrt(V_cut) ε^(-1) sqrt(V_cut)
 
 矩阵平方根和求逆在完整辅助基空间执行，不是逐元素开方，也不能对每个原子块单独求逆。full V 用于介电屏蔽内部，cut V 处理外部相互作用。`single_cut` 把上式内部的 V_full 也换成 V_cut，改变的是屏蔽约定，适用于不同 Coulomb 约定的对照计算，其结果通常与生产程序的 GW 屏蔽不同。04–06 选 `full`，以保持所采用的 LibRPA 屏蔽约定。
 
+#### `chi0_coulomb_eigensolver`：Coulomb 平方根的本征求解器
+
+**类型：** 字符串。**默认值：** `elpa`。**取值：** `elpa`、`scalapack`。**适用条件：** χ₀ 输入。
+
+sqrt(V) 由 V 的完整本征分解得到：V = Z diag(λ) Z^H，sqrt(V) = Z diag(λ^(1/2)) Z^H，λ < 0 的数值零模被丢弃。`elpa` 使用 ELPA 两步法（OpenMP 线程数取 `OMP_NUM_THREADS`）；`scalapack` 使用 LibRPA 原来的 `pzheev`/`pdsyev`（QR 迭代），只用于对照。两者的本征值排序（降序）、Gamma 点只对角化 Re V 的约定和过滤阈值都相同，结果只差舍入误差。n_aux≈17664 时 `pzheev` 每个 q 约 2000 s 以上且基本单线程，因此默认使用 ELPA。
+
 #### `chi0_headwing`：χ₀ 的解析 head/wing 修正
 
 **类型：** 布尔值。**默认值：** `true`。**适用条件：** χ₀ 输入；启用时要求 `chi0_coulomb_metric full`。
@@ -562,6 +568,23 @@ head 是长波极限的奇异通道，wing 是它与其余通道的耦合。在 
 **类型：** 字符串。**默认值：** `velocity`。**取值：** 当前仅支持 `velocity`。
 
 使用速度/动量矩阵与 KS 跃迁能隙构造跃迁偶极矩，再与激子振幅收缩。`length` 等其他值会被拒绝。当前光学分析总会执行，因此所有例子都需要有效的 `velocity_matrix`；不能通过省略本选项跳过速度数据。
+
+#### `velocity_kgrid`、`velocity_file`：速度矩阵所在的 k 网格
+
+**类型：** 字符串。**默认值：** `velocity_kgrid coarse`，`velocity_file` 为空。**取值：** `coarse`、`fine`。
+
+`coarse`：`input_dir/velocity_matrix` 在 SCF k 网格上。细网格 BSE（`bse_use_fine_kgrid 1`）且两套网格不同时，LibBSE 把它从粗网格插值到细网格（AO 基中 k → R → k）。插值只有在 AO 速度矩阵在粗网格超胞内衰减完时才精确，粗网格很小时要小心。
+
+`fine`：速度矩阵直接给在 BSE 细网格上，不再插值，只能与 `bse_use_fine_kgrid 1` 一起使用。`velocity_file` 给出文件（相对路径以 `libbse.in` 所在目录为准），默认 `input_dir/velocity_matrix`。格式与 `velocity_matrix` 相同（文本或 binary v1 单文件），k 点数等于细网格 k 点数，顺序与 `band_kpath_info` 相同。文件不含 k 坐标，LibBSE 只能检查点数，顺序须由使用者保证。启动读入时检查文件头。
+
+此时 SCF 网格的速度矩阵和 KS 本征矢只有在 χ₀ 解析 head/wing 需要时才读取（`librpa_chi0`/`fhi_aims_chi0`、`chi0_headwing true`、且有 singlet 或 triplet）；那时 `input_dir/velocity_matrix` 必须是 SCF 网格的，细网格文件必须用 `velocity_file` 另给。其他情况不需要这两样文件。
+
+**相位必须一致：** 细网格速度矩阵必须用与细网格 KS 本征矢（`band_KS_eigenvector_k_*`）同一套本征矢计算。例如 FHI-aims 在细 `k_grid` 上单独做一次 SCF 得到的 `mommat.h5`，用的是那次 SCF 的本征矢；若细网格 KS 本征矢来自另一次计算（如粗网格 SCF 的 `output band`），各态相位不同，跃迁偶极的干涉项会出错。`wavefunction_gauge native` 不会修正这种差异。
+
+```text
+velocity_kgrid fine
+velocity_file  ../aims_fine_scf/velocity_matrix
+```
 
 #### `wavefunction_gauge`：波函数相位规范
 
@@ -664,6 +687,7 @@ sbatch --export=ALL run.sh
 SCF 完成后，`OUT.scf/vxc_out.dat` 保存 KS 基中的交换关联势矩阵元，`OUT.librpa` 保存 KS 能量、波函数、RI 系数、Coulomb 矩阵及 `velocity_matrix`。接下来的 LibRPA 读取这些文件。打开 `librpa.in`，注意以下几项：
 
 ```text
+input_preset = abacus-legacy
 task = g0w0
 input_dir = OUT.librpa
 fn_vxc_scf = ../OUT.scf/vxc_out.dat
@@ -675,7 +699,7 @@ output_wc_rf = t
 ifreq_output_wc_end = 1
 ```
 
-`task = g0w0` 指定一次 GW 计算。这里 `fn_vxc_scf` 相对于 LibRPA 的 `input_dir` 解析，因此需要先从 `OUT.librpa` 返回上一级，再进入 `OUT.scf`。准粒子区间采用从 0 开始、右端不包含的编号，`0` 到 `8` 对应前 8 条能带，覆盖后面 BSE 要用的 4 条占据带和 4 条空带。`output_energy_qp` 将准粒子能量写入工作目录的 `energy_qp`；`output_wc_rf` 和 `ifreq_output_wc_end` 将所需的最低频率 Wc 块写入 `librpa.d/Wc_Mu_*_ifreq_0.mtx`。这两类输出分别提供 BSE 的单粒子能量差和屏蔽相互作用。
+`input_preset = abacus-legacy` 让 LibRPA 按 ABACUS 的文件名读取，包括速度矩阵 `velocity_matrix`，必须写在第一行，后面显式给出的文件名会覆盖它的默认值。漏掉它时，LibRPA 会去找 FHI-aims 的 `mommat_ks_kpt_*`，只打印 "Failed to open file" 就继续计算，head/wing 和准粒子能量随之出错（Si 3×3×3 的 QP 能量偏差可达约 2 eV）。`run.sh` 因此在 LibRPA 之后检查日志中有 "Read ABACUS velocity file"。`task = g0w0` 指定一次 GW 计算。这里 `fn_vxc_scf` 相对于 LibRPA 的 `input_dir` 解析，因此需要先从 `OUT.librpa` 返回上一级，再进入 `OUT.scf`。准粒子区间采用从 0 开始、右端不包含的编号，`0` 到 `8` 对应前 8 条能带，覆盖后面 BSE 要用的 4 条占据带和 4 条空带。`output_energy_qp` 将准粒子能量写入工作目录的 `energy_qp`；`output_wc_rf` 和 `ifreq_output_wc_end` 将所需的最低频率 Wc 块写入 `librpa.d/Wc_Mu_*_ifreq_0.mtx`。这两类输出分别提供 BSE 的单粒子能量差和屏蔽相互作用。
 
 本例保留 `use_shrink_abfs = t`，使用 ABACUS 导出的辅助基压缩变换。当前构建的压缩 Wc 多进程导出有停滞记录，因此 `run.sh` 仅在 LibRPA 阶段采用一个 MPI 进程，并将分配的 CPU 用作 OpenMP 线程；ABACUS 和 LibBSE 仍使用 `NPROCS` 个进程。后面的例子 06 会介绍另一种在统一小辅助基中生成 χ₀ 的方法。
 
@@ -777,7 +801,7 @@ bash run.sh --check
 sbatch --export=ALL run.sh
 ```
 
-先查看 `control.in`。`output librpa bse` 使 FHI-aims 导出 BSE 所需的 KS、RI 和 Coulomb 数据；动量矩阵由 `compute_momentummatrix` 输出到 `mommat.h5`。`run.sh` 将这一阶段放在 `aims_export` 目录，并自动调用 `aims_mommat_to_velocity.py`，把 HDF5 中的动量数据转换为 `aims_export/velocity_matrix`。因而后面的 `abs_gauge velocity` 仍然成立。这里需要第 2 节安装的 NumPy 和 h5py；不能仅将 `mommat.h5` 改名来代替转换。
+先查看 `control.in`。`output librpa version:1` 使 FHI-aims 导出 BSE 所需的 KS、RI 和 Coulomb 数据（2026-11-03 合并后的 FHI-aims 不再接受旧写法 `output librpa bse`，会以 "Unknown 'output librpa' subtag: bse" 退出）；动量矩阵由 `compute_momentummatrix` 输出到 `mommat.h5`。`run.sh` 将这一阶段放在 `aims_export` 目录，并自动调用 `aims_mommat_to_velocity.py`，把 HDF5 中的动量数据转换为 `aims_export/velocity_matrix`。因而后面的 `abs_gauge velocity` 仍然成立。这里需要第 2 节安装的 NumPy 和 h5py；不能仅将 `mommat.h5` 改名来代替转换。
 
 接着阅读 `libbse.in`：
 
@@ -817,7 +841,7 @@ bash run.sh --check
 sbatch --export=ALL run.sh
 ```
 
-运行脚本先以 `control.in` 在 `aims_export` 生成 KS、RI 和速度数据，再以 `control_gw.in` 在 `aims_gw` 做原生 GW。需要分成两次 FHI-aims 运行，是因为本地接口的 `output librpa bse` 不能与原生 W/χ₀ 导出合用。两套输入的结构、基组和粗网格必须一致；本例也保持相同的 16 点频率设置。整个流程无需执行独立 LibRPA 驱动。
+运行脚本先以 `control.in` 在 `aims_export` 生成 KS、RI 和速度数据，再以 `control_gw.in` 在 `aims_gw` 做原生 GW。需要分成两次 FHI-aims 运行，是因为本地接口的 `output librpa` 不能与原生 W/χ₀ 导出合用。两套输入的结构、基组和粗网格必须一致；本例也保持相同的 16 点频率设置。整个流程无需执行独立 LibRPA 驱动。
 
 打开 `control_gw.in`，可以看到原生 GW 的输出设置：
 

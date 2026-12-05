@@ -1,6 +1,6 @@
-# Eight Si workflows for LibBSE
+# LibBSE examples
 
-These standalone templates extend `../1_LibBSE_test/9_aims_abacus_template`. Native W, chi0 and dynamical settings follow the local `11_LibBSE_interpolate`, `12_LibBSE_chi0`, `13_LibBSE_dyn` and `16_non_interpolate` benchmarks and current readers. Each directory includes inputs, `env.sh`, `run.sh` and its own instructions; ABACUS examples include the original Si pseudopotential and basis files.
+The first eight examples are standalone Si templates based on `../1_LibBSE_test/9_aims_abacus_template`. Native W, chi0 and dynamical settings follow the local `11_LibBSE_interpolate`, `12_LibBSE_chi0`, `13_LibBSE_dyn` and `16_non_interpolate` benchmarks and current readers. Each Si directory includes inputs, `env.sh`, `run.sh` and its own instructions. ABACUS examples include the original Si pseudopotential and basis files.
 
 | Example | DFT | GW/QP | Screening | Coarse -> BSE grid | BSE |
 | --- | --- | --- | --- | --- | --- |
@@ -12,12 +12,13 @@ These standalone templates extend `../1_LibBSE_test/9_aims_abacus_template`. Nat
 | [06_abacus_librpa_libbse_dynamics](06_abacus_librpa_libbse_dynamics/README.md) | ABACUS | LibRPA | `librpa_chi0` | 2x2x2 | dynamical |
 | [07_abacus_librpa_libbse_interpolate_333_444](07_abacus_librpa_libbse_interpolate_333_444/README.md) | ABACUS | LibRPA | `librpa_wc` | 3x3x3 -> 4x4x4 | static |
 | [08_fhiaims_fhiaims_libbse_interpolate_333_444](08_fhiaims_fhiaims_libbse_interpolate_333_444/README.md) | FHI-aims | FHI-aims | `fhi_aims_w` | 3x3x3 -> 4x4x4 | static |
+| [09_libbse_exciview_analysis](09_libbse_exciview_analysis/README.md) | FHI-aims | FHI-aims | `fhi_aims_w` | 2x2x2 | TDA and full BSE with ExciView analysis |
 
-Enter an example directory, adjust `env.sh` and Slurm resources if needed, run `./run.sh --check`, then `sbatch run.sh`. The default local executables contain interface extensions that may not be available in an unmodified upstream build. The workflow creates its own intermediate directories and does not reuse old benchmark outputs.
+For examples 01–08, enter the example directory, adjust `env.sh` and Slurm resources if needed, run `./run.sh --check`, then `sbatch run.sh`. The default local executables contain interface extensions that may not be available in an unmodified upstream build. The workflow creates its own intermediate directories and does not reuse old benchmark outputs. Example 09 runs the bundled ExciView analysis examples offline and includes a recipe for new FHI-aims and LibBSE calculations.
 
 Examples 01--06 use a 2x2x2 single grid. Examples 07--08 use 3x3x3 SCF/RI/screening and 4x4x4 fine KS/QP/BSE data with `bse_use_fine_kgrid 1`. Their expected singlet TDA dimensions are 1024 (ABACUS, 4 occupied x 4 empty x 64 k points) and 768 (FHI-aims, 4 occupied x 3 empty x 64). The fine grid evaluates the existing coarse real-space representation; it is not a new fine-grid screening calculation.
 
-FHI-aims native GW workflows separate `control.in` data export from `control_gw.in` GW because native W/chi0 export cannot be combined with `output librpa bse`. The HDF5 export uses one MPI rank on node-local scratch and copies its output back. `AIMS_EXPORT_EXE` and `AIMS_GW_EXE` can select separate compatible builds. Keep export/GW geometry, basis and coarse grids identical. The native single-grid examples also set `output k_eigenvalue 8`; without it this build writes only the Gamma QP block.
+FHI-aims native GW workflows separate `control.in` data export from `control_gw.in` GW because native W/chi0 export cannot be combined with `output librpa`. The HDF5 export uses one MPI rank on node-local scratch and copies its output back. `AIMS_EXPORT_EXE` and `AIMS_GW_EXE` can select separate compatible builds. Keep export/GW geometry, basis and coarse grids identical. The native single-grid examples also set `output k_eigenvalue 8`; without it this build writes only the Gamma QP block.
 
 The native W reader consumes full W. The LibRPA Wc reader adds bare V itself. Chi0 workflows reconstruct screening using full Coulomb and LibRPA analytic head/wing correction; their Gamma treatment differs from native FHI-aims W and exact equality is not expected. FHI-aims chi0 uses the lowest finite imaginary frequency; LibRPA dynamics exports an additional exactly-zero-frequency chi0 with further LibRPA compression disabled. For ABACUS this uses a consistent small-basis view of the producer RI/full-V/cut-V exports; the static Wc workflows retain the producer shrink transform and use a single LibRPA rank to avoid this build's compressed-Wc MPI stall.
 
