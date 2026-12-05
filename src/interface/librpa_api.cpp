@@ -6,6 +6,7 @@
 
 #include <cmath>
 #include <complex>
+#include <filesystem>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -209,6 +210,35 @@ libbse::TensorMap<libbse::Complex> build_bare_coulomb(
         dataset.vq_cut.clear();
     }
     return coulomb_real_space_output;
+}
+
+libbse::TensorMap<libbse::Complex> build_bare_full_coulomb(
+    librpa_int::Dataset &dataset)
+{
+    auto real_space = librpa_int::FT_Vq(dataset.comm_h, dataset.basis_aux,
+                                        dataset.symmetry_context, dataset.vq,
+                                        dataset.pbc, true, false);
+    dataset.vq.clear();
+
+    libbse::TensorMap<libbse::Complex> result;
+    for (const auto &[iat, atom_blocks] : real_space)
+    {
+        for (const auto &[jat, r_blocks] : atom_blocks)
+        {
+            for (const auto &[r, matrix_ptr] : r_blocks)
+            {
+                RI::Tensor<libbse::Complex> tensor(
+                    {static_cast<std::size_t>(matrix_ptr->nr),
+                     static_cast<std::size_t>(matrix_ptr->nc)});
+                for (int i = 0; i != matrix_ptr->nr; ++i)
+                    for (int j = 0; j != matrix_ptr->nc; ++j)
+                        tensor(i, j) = (*matrix_ptr)(i, j);
+                result[static_cast<int>(iat)]
+                      [{static_cast<int>(jat), {r.x, r.y, r.z}}] = std::move(tensor);
+            }
+        }
+    }
+    return result;
 }
 
 libbse::TensorMap<libbse::Complex> transform_screened_q_to_r(
