@@ -110,6 +110,23 @@ void assemble_channel_matrix(
                       * descriptor.n_loc(),
                   Complex{});
     add_qp_diagonal(matrix, descriptor, qp, options);
+    if (options.bse_3d_delta_trunc_ev != options.bse_3d_delta_ev
+        && coefficients.screened != 0.0)
+    {
+        const double shift_ry =
+            (options.bse_3d_delta_trunc_ev - options.bse_3d_delta_ev)
+            / PARAM.constants.ry_to_ev;
+        const int dimension = qp.nk * options.nocc * options.nvirt;
+        for (int global = 0; global != dimension; ++global)
+        {
+            const int local_row = descriptor.indx_g2l_r(global);
+            const int local_col = descriptor.indx_g2l_c(global);
+            if (local_row < 0 || local_col < 0) continue;
+            matrix[static_cast<std::size_t>(local_row)
+                   + static_cast<std::size_t>(local_col) * descriptor.lld()]
+                += shift_ry;
+        }
+    }
     if (coefficients.hartree != 0.0 && hartree.size() != matrix.size())
         throw std::runtime_error("missing Hartree matrix for BSE channel");
     if (coefficients.screened != 0.0 && screened.size() != matrix.size())
@@ -450,6 +467,12 @@ void run_bse(const InputParameters &options,
                           "Prepare 2D long-range screened Coulomb separation", dataset->comm_h.comm);
         molecular.prepare_2d_lr(bare, screened, used_full_v_for_w);
     }
+    if (options.bse_3d_lr_correction && options.requires_screened())
+    {
+        ScopedTimer timer(global::profiler, "prepare_3d_lr",
+                          "Prepare 3D long-range screened Coulomb separation", dataset->comm_h.comm);
+        molecular.prepare_3d_lr(bare, screened);
+    }
 
     //5. Initialize the LibRI BSE contractions and construct the Hartree and screened contributions.
     if (rank == 0)
@@ -514,6 +537,10 @@ void run_bse(const InputParameters &options,
     }
     molecular.release_interactions();
     //6. Assemble the channel matrices, check their symmetry, and diagonalize them with ELPA.
+    if (rank == 0 && options.bse_3d_delta_trunc_ev != options.bse_3d_delta_ev)
+        std::cout << "3D uniform A-diagonal shift of screened channel: "
+                  << (options.bse_3d_delta_trunc_ev - options.bse_3d_delta_ev)
+                  << " eV\n";
     std::vector<ChannelSolution> tda_solutions;
     auto tda_solutions_memory = watch_memory("tda_solutions", tda_solutions);
     std::vector<ChannelSolution> full_solutions;

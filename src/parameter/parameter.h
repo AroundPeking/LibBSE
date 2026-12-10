@@ -50,6 +50,16 @@ struct InputParameters
     double bse_2d_alpha_yy_bohr = 0.0;
     double bse_2d_alpha_xy_bohr = 0.0;
     double bse_2d_head_scale = 0.0;
+    // 3D long-range separation of the screened interaction: subtract the
+    // monopole W_LR = 4 pi/(Omega eps_inf q^2) head on the coarse mesh and add
+    // it back on the fine mesh (see src/bse/lr_3d.h).  bse_3d_eps_inf > 0
+    // overrides the head dielectric constant derived from the data.
+    // bse_3d_delta_ev / bse_3d_delta_trunc_ev keep the separate uniform
+    // A-diagonal calibration shift -(delta - delta_trunc).
+    bool bse_3d_lr_correction = false;
+    double bse_3d_eps_inf = 0.0;
+    double bse_3d_delta_ev = 0.0;
+    double bse_3d_delta_trunc_ev = 0.0;
     bool out_screening_matrices = false;
     // Positive plasma energy enables a one-shot effective kernel. Eb is computed
     // from the lowest STATIC excitation and the minimum direct QP transition.

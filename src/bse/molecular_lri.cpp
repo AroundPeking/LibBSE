@@ -210,7 +210,8 @@ MolecularLri::MolecularLri(librpa_int::Dataset &dataset,
             visit_memory(v, entry.second.Ds_ab, "LibRI." + entry.first);
     });
     // Correct W(q) after its Fourier transform and before the RI contraction.
-    if (options_.bse_w_boundary_average || options_.bse_2d_lr_correction)
+    if (options_.bse_w_boundary_average || options_.bse_2d_lr_correction
+        || options_.bse_3d_lr_correction)
         lr_.lrik.screened_q_correction = WBoundaryCorrection{this};
     build_exact_q_map();
 }
@@ -227,6 +228,15 @@ void MolecularLri::prepare_2d_lr(
         dataset_, options_, bare_coulomb, screened_interaction, fine_qmesh_, used_full_v_for_w);
 }
 
+void MolecularLri::prepare_3d_lr(
+    const TensorMap<Complex> &bare_coulomb,
+    TensorMap<Complex> &screened_interaction)
+{
+    if (!options_.bse_3d_lr_correction) return;
+    lr_3d_.initialize_and_subtract_coarse(
+        dataset_, options_, bare_coulomb, screened_interaction, fine_qmesh_);
+}
+
 void MolecularLri::apply_w_boundary_correction(
     int w_boundary_iatom, int w_boundary_jatom,
     const KPoint &w_boundary_qfrac,
@@ -234,6 +244,9 @@ void MolecularLri::apply_w_boundary_correction(
 {
     if (lr_2d_.active)
         lr_2d_.add_fine_lr_to_w_pair(
+            w_boundary_iatom, w_boundary_jatom, w_boundary_qfrac, w_boundary_pair);
+    if (lr_3d_.active)
+        lr_3d_.add_fine_lr_to_w_pair(
             w_boundary_iatom, w_boundary_jatom, w_boundary_qfrac, w_boundary_pair);
     if (!options_.bse_w_boundary_average) return;
 

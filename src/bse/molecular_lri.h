@@ -3,6 +3,7 @@
 
 #include "bse_types.h"
 #include "lr_2d.h"
+#include "lr_3d.h"
 #include "molecular_lri_comm.h"
 
 #include <librpa_file_reader.hpp>
@@ -40,6 +41,8 @@ public:
     void prepare_2d_lr(const TensorMap<Complex> &bare_coulomb,
                        TensorMap<Complex> &screened_interaction,
                        bool used_full_v_for_w = false);
+    void prepare_3d_lr(const TensorMap<Complex> &bare_coulomb,
+                       TensorMap<Complex> &screened_interaction);
     void initialize(TensorMap<Complex> &coefficients,
                     TensorMap<Complex> &bare_coulomb,
                     TensorMap<Complex> &screened_interaction);
@@ -99,6 +102,7 @@ private:
     const QuasiparticleBands &qp_;
     TensorMap<Complex> w_boundary_tensors_;
     LongRange2DState lr_2d_;
+    LongRange3DState lr_3d_;
     std::array<int, 3> fine_qmesh_{0, 0, 0};
     int nk_ = 0;
     int pair_dimension_ = 0;

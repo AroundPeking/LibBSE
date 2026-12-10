@@ -219,6 +219,10 @@ void Parameter::parse(const std::string &contents, const fs::path &base_director
     if (auto value = take("bse_2d_alpha_yy_bohr"); !value.empty()) inp.bse_2d_alpha_yy_bohr = parse_double("bse_2d_alpha_yy_bohr", value);
     if (auto value = take("bse_2d_alpha_xy_bohr"); !value.empty()) inp.bse_2d_alpha_xy_bohr = parse_double("bse_2d_alpha_xy_bohr", value);
     if (auto value = take("bse_2d_head_scale"); !value.empty()) inp.bse_2d_head_scale = parse_double("bse_2d_head_scale", value);
+    if (auto value = take("bse_3d_lr_correction"); !value.empty()) inp.bse_3d_lr_correction = parse_boolean("bse_3d_lr_correction", value);
+    if (auto value = take("bse_3d_eps_inf"); !value.empty()) inp.bse_3d_eps_inf = parse_double("bse_3d_eps_inf", value);
+    if (auto value = take("bse_3d_delta_ev"); !value.empty()) inp.bse_3d_delta_ev = parse_double("bse_3d_delta_ev", value);
+    if (auto value = take("bse_3d_delta_trunc_ev"); !value.empty()) inp.bse_3d_delta_trunc_ev = parse_double("bse_3d_delta_trunc_ev", value);
     if (auto value = take("chi0_headwing"); !value.empty()) inp.chi0_headwing = parse_boolean("chi0_headwing", value);
     if (auto value = take("bse_plasma_energy_ev"); !value.empty()) inp.bse_plasma_energy_ev = parse_double("bse_plasma_energy_ev", value);
     if (auto value = take("screened_dir"); !value.empty())
@@ -350,6 +354,16 @@ void Parameter::validate_and_resolve(const fs::path &base_directory)
     if (!inp.bse_ri_hartree && inp.requires_hartree())
         throw std::invalid_argument(
             "singlet and RPA channels require bse_ri_hartree 1 in LibBSE");
+    if ((inp.bse_3d_delta_ev != 0.0 || inp.bse_3d_delta_trunc_ev != 0.0)
+        && (!std::isfinite(inp.bse_3d_delta_ev)
+            || !std::isfinite(inp.bse_3d_delta_trunc_ev)
+            || inp.bse_3d_delta_ev < 0.0
+            || inp.bse_3d_delta_trunc_ev < 0.0))
+        throw std::invalid_argument(
+            "bse_3d_delta_ev and bse_3d_delta_trunc_ev must be finite and non-negative");
+    if (!std::isfinite(inp.bse_3d_eps_inf) || inp.bse_3d_eps_inf < 0.0)
+        throw std::invalid_argument(
+            "bse_3d_eps_inf must be positive (0 = derive from the W/V heads)");
     if (inp.bse_use_fine_kgrid != 0 && inp.bse_use_fine_kgrid != 1)
         throw std::invalid_argument("bse_use_fine_kgrid must be 0 or 1");
     if (inp.bse_q_approx_mode != 0)
